@@ -15,21 +15,71 @@ CREATE or replace FUNCTION sizednat.sufix_nonzero_toint(p varbit) RETURNS bigint
   FROM ( SELECT COALESCE(  substring(p::text from '[^0][01]*$'),  '0'  )) t(x)
 $f$ LANGUAGE SQL IMMUTABLE;
 
-
 CREATE VIEW sizednat.sample1 AS
-  SELECT sizednat.vbit_to_hbig(vbit) as hidbit_nat, vbit 
+  SELECT set_id, sizednat.vbit_to_hbig(vbit) as hidbit_nat, vbit 
   FROM (
-    select x, x::bit(3)::varbit AS vbit from generate_series(1, 7) t(x) 
-    UNION select x, x::bit(4)::varbit AS vbit from generate_series(16, 31) t(x) 
-    UNION select x, x::bit(9)::varbit AS vbit from generate_series(1024, 1026) t(x) 
-    UNION select x, x::bit(12)::varbit AS vbit from generate_series(1023, 1025) t(x)
+    select 1 as set_id, x::bit(3)::varbit AS vbit from generate_series(1, 7) t(x) 
+    UNION select 2, x::bit(4)::varbit AS vbit from generate_series(16, 31) t(x) 
+    UNION select 3, x::bit(9)::varbit AS vbit from generate_series(1024, 1026) t(x) 
+    UNION select 4, x::bit(12)::varbit AS vbit from generate_series(1023, 1025) t(x)
+    UNION select 5, strbit_to_vbit(x) from (
+        SELECT unnest(array['0', '00', '000', '0000', '00000', '000000', '0000000', 
+           '00000000', '00000001', '0000001', '00000010', '00000011', 
+	   '000001', '0000010', '00000100', '00000101'
+	])) t(x)
   ) t2
-; -- select * from sizednat.sample1; -- 29 rows
+; -- select * from sizednat.sample1; -- 44 uniques rows + 1 duplicated row
 
-SELECT hidbit_nat, vbit, sizednat.prefix_length(vbit) as pref, sizednat.sufix_nonzero_toint(vbit) as suf 
+-- atributos:
+select vbit, pref, len, len-pref as sobra, suf from (SELECT hidbit_nat, vbit, sizednat.prefix_length(vbit) as pref, length(vbit::text) as len, sizednat.sufix_nonzero_toint(vbit) as suf
 FROM sizednat.sample1
-ORDER BY 2,3
-limit 27;
+where set_id=5
+) t order by 1
+;
 
-SELECT x, vbit, varbit_to_bigint(vbit) as x_hint, sizednat.vbit_to_baseh(vbit) as natcode_base4h, sizednat.vbit_to_baseh(vbit,16) as natcode_base16h  FROM sizednat.sample1 order by vbit::text
+SELECT x, vbit, varbit_to_bigint(vbit) as x_hint,
+   sizednat.vbit_to_baseh(vbit) as natcode_base4h,
+   sizednat.vbit_to_baseh(vbit,16) as natcode_base16h
+FROM sizednat.sample1;
 ```
+
+Ordem esperada:
+```
+    (1,0)	    0                        ?
+    (2,0)	    00                       0
+    (3,0)	    000                      ?
+    (4,0)	    0000                     00
+    (5,0)	    00000                    ?
+    (6,0)	    000000                   000
+    (7,0)	    0000000                  ?
+    (8,0)	    00000000                 0000
+    (8,1)	    00000001                 0001
+    (7,1)	    0000001                  ?
+    (8,2)	    00000010                 0002
+    (8,3)	    00000011                 0003
+    (6,1)	    000001                   001
+    (7,2)	    0000010                  ?
+    (8,4)	    00000100                 0010
+    (8,5)	    00000101                 0011
+```
+
+Atributos para conferir a ordem:
+
+vbit   | pref | len | sobra | suf
+----------|------|-----|-------|-----
+0        |    1 |   1 |     0 |   0
+ 00       |    2 |   2 |     0 |   0
+ 000      |    3 |   3 |     0 |   0
+ 0000     |    4 |   4 |     0 |   0
+ 00000    |    5 |   5 |     0 |   0
+ 000000   |    6 |   6 |     0 |   0
+ 0000000  |    7 |   7 |     0 |   0
+ 00000000 |    8 |   8 |     0 |   0
+ 00000001 |    7 |   8 |     1 |   1
+ 0000001  |    6 |   7 |     1 |   1
+ 00000010 |    6 |   8 |     2 |   2
+ 00000011 |    6 |   8 |     2 |   3
+ 000001   |    5 |   6 |     1 |   1
+ 0000010  |    5 |   7 |     2 |   2
+ 00000100 |    5 |   8 |     3 |   4
+ 00000101 |    5 |   8 |     3 |   5
