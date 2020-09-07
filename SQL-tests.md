@@ -83,3 +83,37 @@ vbit   | pref | len | sobra | suf
  0000010  |    5 |   7 |     2 |   2
  00000100 |    5 |   8 |     3 |   4
  00000101 |    5 |   8 |     3 |   5
+
+Algoritmo: `CASE WHEN len1=len2 THEN (val1>val2) ELSE pref1<pref2 END`
+
+```sql
+WITH samp AS (
+  select vbit, pref, len, len-pref as sobra, suf from (
+    SELECT hidbit_nat, vbit, sizednat.prefix_length(vbit) as pref, length(vbit::text) as len,
+          sizednat.sufix_nonzero_toint(vbit) as suf
+    FROM sizednat.sample1
+    where set_id=5
+  ) t order by 1)
+  SELECT s1.vbit as vbit1, s2.vbit as vbit2, s1.vbit>s2.vbit as s1_isbigger,
+         CASE WHEN s1.len=s2.len THEN (varbit_to_bigint(s1.vbit)>varbit_to_bigint(s2.vbit)) ELSE s1.pref<s2.pref END
+  FROM samp s1, samp s2
+  WHERE s1.vbit!=s2.vbit
+;
+```
+
+falhas:
+
+vbit1   |  vbit2   | s1_isbigger | is_ok
+----------|---------|------------|------
+0        | 00       | f           | t
+ 0        | 000      | f           | t
+ 0        | 0000     | f           | t
+ 000000   | 0000010  | f           | f
+ 000000   | 00000100 | f           | f
+ 000000   | 00000101 | f           | f
+ 00000101 | 00000    | t           | f
+ 00000101 | 000000   | t           | f
+ 00000101 | 0000000  | t           | f
+ 00000101 | 0000001  | t           | f
+ 00000101 | 000001   | t           | f
+ 00000101 | 0000010  | t           | f
