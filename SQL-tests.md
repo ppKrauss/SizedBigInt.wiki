@@ -94,10 +94,13 @@ WITH samp AS (
     FROM sizednat.sample1
     where set_id=5
   ) t order by 1)
+
+select vbit1, vbit2, s1_isbigger, s1_isbigger=xx is_ok FROM (
   SELECT s1.vbit as vbit1, s2.vbit as vbit2, s1.vbit>s2.vbit as s1_isbigger,
-         CASE WHEN s1.len=s2.len THEN (varbit_to_bigint(s1.vbit)>varbit_to_bigint(s2.vbit)) ELSE s1.pref<s2.pref END
+         CASE WHEN s1.len=s2.len THEN (varbit_to_bigint(s1.vbit)>varbit_to_bigint(s2.vbit)) ELSE s1.pref>s2.pref END xx
   FROM samp s1, samp s2
   WHERE s1.vbit!=s2.vbit
+) tt
 ;
 ```
 
