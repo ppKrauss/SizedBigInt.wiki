@@ -84,7 +84,7 @@ vbit   | pref | len | sobra | suf
  00000100 |    5 |   8 |     3 |   4
  00000101 |    5 |   8 |     3 |   5
 
-Algoritmo: `CASE WHEN len1=len2 THEN (val1>val2) ELSE pref1<pref2 END`
+Algoritmo: `CASE WHEN sobra1=sobra2 THEN (val1>val2) ELSE pref1<pref2 END`
 
 ```sql
 WITH samp AS (
@@ -95,28 +95,50 @@ WITH samp AS (
     where set_id=5
   ) t order by 1)
 
-select vbit1, vbit2, s1_isbigger, s1_isbigger=xx is_ok FROM (
+select vbit1, vbit2, s1_isbigger, s1_isbigger=xx is_ok , cond1, cond2, pref_cmp
+FROM (
   SELECT s1.vbit as vbit1, s2.vbit as vbit2, s1.vbit>s2.vbit as s1_isbigger,
-         CASE WHEN s1.len=s2.len THEN (varbit_to_bigint(s1.vbit)>varbit_to_bigint(s2.vbit)) ELSE s1.pref>s2.pref END xx
+         s1.pref=s2.pref as cond1, s1.len=s2.len cond2, s1.pref>s2.pref pref_cmp,
+         ---s1.len=s2.len AND s1.sobra=s2.sobra AS cond1,
+         -- CASE WHEN s1.len=s2.len AND s1.sobra=s2.sobra THEN (varbit_to_bigint(s1.vbit)>varbit_to_bigint(s2.vbit)) ELSE s1.pref>s2.pref END xx
+         CASE   
+            WHEN s1.sobra=0 AND s2.sobra!=0 THEN false
+            WHEN s2.sobra=0 AND s1.sobra!=0 THEN true
+            WHEN s1.pref=s2.pref AND s1.len=s2.len THEN (varbit_to_bigint(s1.vbit)>varbit_to_bigint(s2.vbit))
+            WHEN s1.pref=s2.pref AND s1.len!=s2.len THEN s1.len>s2.len
+            ELSE s1.pref>s2.pref 
+         END xx
   FROM samp s1, samp s2
   WHERE s1.vbit!=s2.vbit
 ) tt
-;
+where s1_isbigger!=xx;
 ```
 
 falhas:
-
-vbit1   |  vbit2   | s1_isbigger | is_ok
-----------|---------|------------|------
-0        | 00       | f           | t
- 0        | 000      | f           | t
- 0        | 0000     | f           | t
- 000000   | 0000010  | f           | f
- 000000   | 00000100 | f           | f
- 000000   | 00000101 | f           | f
- 00000101 | 00000    | t           | f
- 00000101 | 000000   | t           | f
- 00000101 | 0000000  | t           | f
- 00000101 | 0000001  | t           | f
- 00000101 | 000001   | t           | f
- 00000101 | 0000010  | t           | f
+```
+  vbit1   |  vbit2   | s1_isbigger | is_ok | cond1 | cond2 | pref_cmp
+----------+----------+-------------+-------+-------+-------+----------
+ 00000001 | 0000001  | f           | f     | f     | f     | t
+ 00000001 | 00000010 | f           | f     | f     | t     | t
+ 00000001 | 00000011 | f           | f     | f     | t     | t
+ 00000001 | 000001   | f           | f     | f     | f     | t
+ 00000001 | 0000010  | f           | f     | f     | f     | t
+ 00000001 | 00000100 | f           | f     | f     | t     | t
+ 00000001 | 00000101 | f           | f     | f     | t     | t
+ 0000001  | 00000001 | t           | f     | f     | f     | f
+ 0000001  | 000001   | f           | f     | f     | f     | t
+ 0000001  | 0000010  | f           | f     | f     | t     | t
+ 0000001  | 00000100 | f           | f     | f     | f     | t
+ 0000001  | 00000101 | f           | f     | f     | f     | t
+ 00000010 | 00000001 | t           | f     | f     | t     | f
+ 00000010 | 000001   | f           | f     | f     | f     | t
+ 00000010 | 0000010  | f           | f     | f     | f     | t
+ 00000010 | 00000100 | f           | f     | f     | t     | t
+ 00000010 | 00000101 | f           | f     | f     | t     | t
+...
+ 00000100 | 00000011 | t           | f     | f     | t     | f
+ 00000101 | 00000001 | t           | f     | f     | t     | f
+ 00000101 | 0000001  | t           | f     | f     | f     | f
+ 00000101 | 00000010 | t           | f     | f     | t     | f
+ 00000101 | 00000011 | t           | f     | f     | t     | f
+```
