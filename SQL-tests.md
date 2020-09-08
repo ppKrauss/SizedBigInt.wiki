@@ -88,57 +88,28 @@ Algoritmo: `CASE WHEN sobra1=sobra2 THEN (val1>val2) ELSE pref1<pref2 END`
 
 ```sql
 WITH samp AS (
-  select vbit, pref, len, len-pref as sobra, suf from (
+  select vbit, pref, len, len-pref as sobra, suf
+  from (
     SELECT hidbit_nat, vbit, sizednat.prefix_length(vbit) as pref, length(vbit::text) as len,
           sizednat.sufix_nonzero_toint(vbit) as suf
     FROM sizednat.sample1
     where set_id=5
-  ) t order by 1)
-
-select vbit1, vbit2, s1_isbigger, s1_isbigger=xx is_ok , cond1, cond2, pref_cmp
+  ) t order by 1
+)
+SELECT vbit1, vbit2, s1_isbigger, s1_isbigger=cmp_parts cmp_isworking
 FROM (
   SELECT s1.vbit as vbit1, s2.vbit as vbit2, s1.vbit>s2.vbit as s1_isbigger,
-         s1.pref=s2.pref as cond1, s1.len=s2.len cond2, s1.pref>s2.pref pref_cmp,
-         ---s1.len=s2.len AND s1.sobra=s2.sobra AS cond1,
-         -- CASE WHEN s1.len=s2.len AND s1.sobra=s2.sobra THEN (varbit_to_bigint(s1.vbit)>varbit_to_bigint(s2.vbit)) ELSE s1.pref>s2.pref END xx
-         CASE   
+         CASE -- cmp algorithm:
+            WHEN s1.sobra=0 AND s2.sobra=0  THEN s1.pref > s2.pref
             WHEN s1.sobra=0 AND s2.sobra!=0 THEN false
             WHEN s2.sobra=0 AND s1.sobra!=0 THEN true
-            WHEN s1.pref=s2.pref AND s1.len=s2.len THEN (varbit_to_bigint(s1.vbit)>varbit_to_bigint(s2.vbit))
-            WHEN s1.pref=s2.pref AND s1.len!=s2.len THEN s1.len>s2.len
-            ELSE s1.pref>s2.pref 
-         END xx
+            WHEN s1.pref=s2.pref AND s1.len=s2.len    THEN s1.suf > s2.suf
+            WHEN s1.pref=s2.pref AND s1.len!=s2.len   THEN s1.len > s2.len
+            ELSE s1.pref < s2.pref
+         END cmp_parts
   FROM samp s1, samp s2
   WHERE s1.vbit!=s2.vbit
 ) tt
-where s1_isbigger!=xx;
+WHERE s1_isbigger!=cmp_parts; -- check no error
 ```
 
-falhas:
-```
-  vbit1   |  vbit2   | s1_isbigger | is_ok | cond1 | cond2 | pref_cmp
-----------+----------+-------------+-------+-------+-------+----------
- 00000001 | 0000001  | f           | f     | f     | f     | t
- 00000001 | 00000010 | f           | f     | f     | t     | t
- 00000001 | 00000011 | f           | f     | f     | t     | t
- 00000001 | 000001   | f           | f     | f     | f     | t
- 00000001 | 0000010  | f           | f     | f     | f     | t
- 00000001 | 00000100 | f           | f     | f     | t     | t
- 00000001 | 00000101 | f           | f     | f     | t     | t
- 0000001  | 00000001 | t           | f     | f     | f     | f
- 0000001  | 000001   | f           | f     | f     | f     | t
- 0000001  | 0000010  | f           | f     | f     | t     | t
- 0000001  | 00000100 | f           | f     | f     | f     | t
- 0000001  | 00000101 | f           | f     | f     | f     | t
- 00000010 | 00000001 | t           | f     | f     | t     | f
- 00000010 | 000001   | f           | f     | f     | f     | t
- 00000010 | 0000010  | f           | f     | f     | f     | t
- 00000010 | 00000100 | f           | f     | f     | t     | t
- 00000010 | 00000101 | f           | f     | f     | t     | t
-...
- 00000100 | 00000011 | t           | f     | f     | t     | f
- 00000101 | 00000001 | t           | f     | f     | t     | f
- 00000101 | 0000001  | t           | f     | f     | f     | f
- 00000101 | 00000010 | t           | f     | f     | t     | f
- 00000101 | 00000011 | t           | f     | f     | t     | f
-```
