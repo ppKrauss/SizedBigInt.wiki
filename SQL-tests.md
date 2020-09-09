@@ -99,17 +99,16 @@ WITH samp AS (
 SELECT vbit1, vbit2, s1_isbigger, s1_isbigger=cmp_parts cmp_isworking
 FROM (
   SELECT s1.vbit as vbit1, s2.vbit as vbit2, s1.vbit>s2.vbit as s1_isbigger,
-         CASE -- cmp algorithm:
-            WHEN s1.sobra=0 AND s2.sobra=0  THEN s1.pref > s2.pref
-            WHEN s1.sobra=0 AND s2.sobra!=0 THEN false
-            WHEN s2.sobra=0 AND s1.sobra!=0 THEN true
-            WHEN s1.pref=s2.pref AND s1.len=s2.len    THEN s1.suf > s2.suf
-            WHEN s1.pref=s2.pref AND s1.len!=s2.len   THEN s1.len > s2.len
-            ELSE s1.pref < s2.pref
-         END cmp_parts
+    CASE -- cmp algorithm:
+       WHEN s1.sobra=0 THEN
+            CASE WHEN s2.sobra=0 THEN s1.pref > s2.pref ELSE false END
+       WHEN s2.sobra=0 THEN true
+       WHEN s1.pref=s2.pref THEN
+            CASE WHEN s1.len=s2.len THEN s1.suf > s2.suf ELSE s1.len > s2.len END
+       ELSE s1.pref < s2.pref
+    END cmp_parts
   FROM samp s1, samp s2
   WHERE s1.vbit!=s2.vbit
 ) tt
 WHERE s1_isbigger!=cmp_parts; -- check no error
 ```
-
