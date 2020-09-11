@@ -112,3 +112,38 @@ FROM (
 ) tt
 WHERE s1_isbigger!=cmp_parts; -- check no error
 ```
+------
+
+## Benchmark to show slow comparison on bit strings
+
+create table testvbit AS
+  select x::bit(16)::varbit as x_bitstr, x as x_int from generate_series(0,65500) t(x)
+  UNION
+  select x::bit(30)::varbit as x_bitstr, x as x_int from generate_series(60000, 1000000) t(x)
+  UNION
+  select x::bit(32)::varbit as x_bitstr, x as x_int from generate_series(900000, 5000000) t(x)
+  UNION
+  select x::bit(40)::varbit as x_bitstr, x as x_int from generate_series(4900000, 9000000) t(x)
+;
+
+explain analyse select * FROM testvbit ORDER BY x_bitstr desc limit 1;  -- Execution Time: ~1660 ms
+explain analyse select * FROM testvbit ORDER BY x_int    desc limit 1;  -- Execution Time: ~1250 ms
+explain analyse select * FROM testvbit ORDER BY x_bitstr desc limit 5;  -- Execution Time: ~3500 ms
+explain analyse select * FROM testvbit ORDER BY x_int    desc limit 5;  -- Execution Time: ~1500 ms
+explain analyse select * FROM testvbit ORDER BY x_bitstr desc limit 9000;  -- Execution Time: ~12617 ms
+explain analyse select * FROM testvbit ORDER BY x_int    desc limit 9000;  -- Execution Time: ~2182 ms
+
+explain analyse select * FROM testvbit ORDER BY x_bitstr limit 1;    -- 1643 ms
+explain analyse select * FROM testvbit ORDER BY x_int limit 1;       -- 1266 ms
+explain analyse select * FROM testvbit ORDER BY x_bitstr limit 9000; -- 2396 ms
+explain analyse select * FROM testvbit ORDER BY x_int    limit 9000; -- 1540 ms
+
+-- numerical comparison is ~3x faster (33% of the lexicographical time)
+
+-- no print time, 
+
+explain analyse select count(*) from ( select * FROM testvbit ORDER BY x_bitstr desc limit 9000 ) t; -- 12803
+explain analyse select count(*) from ( select * FROM testvbit ORDER BY x_bitstr      limit 9000 ) t; -- 2109
+explain analyse select count(*) from ( select * FROM testvbit ORDER BY x_int desc limit 1) t; -- 1562
+explain analyse select count(*) from ( select * FROM testvbit ORDER BY x_int      limit 1) t; -- 1602
+```
