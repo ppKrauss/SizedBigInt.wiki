@@ -116,6 +116,7 @@ WHERE s1_isbigger!=cmp_parts; -- check no error
 
 ## Benchmark to show slow comparison on bit strings
 
+```sql
 create table testvbit AS
   select x::bit(16)::varbit as x_bitstr, x as x_int from generate_series(0,65500) t(x)
   UNION
