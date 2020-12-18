@@ -43,5 +43,5 @@ INSERT INTO natcod.sample (v, kx_s)
 ```
 
 Testando hipoteses experimentalmente:
-* "A ordem lexicografica e numerica sao as mesmas quando size o mesmo?" <br/> `select v,kx_n from natcod.sample_small where kx_s=5 order by v`
+* "A ordem lexicografica e numerica sao as mesmas quando size o mesmo?" <br/> `select v,kx_n from natcod.sample_small where kx_s=5 order by v` <br/> ou `select v,kx_n, CASE WHEN (kx_n - coalesce(lag(kx_n,1) over(),0)) != 1 THEN 'ERROR!' ELSE '' END alerta  from natcod.sample_small where kx_s=9 order by v`
 * ...
